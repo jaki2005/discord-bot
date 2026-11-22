@@ -76,7 +76,7 @@ Gratis, tanpa ikatan. Mulai dari: daftar Content Rewards di {content_rewards_ch}
 ## Full Clipping Blueprint
 Seri video belajar clipping dari nol sampai cuan, plus komunitas eksklusif. Materi di WHOP.
 - 1 Bulan: **Rp229.000** (perpanjangan Rp199.000 per bulan)
-- 3 Bulan: **Rp389.000** (paling populer, perpanjangan Rp100.000 per 3 bulan)
+- 3 Bulan: **Rp389.000** (paling populer, perpanjangan Rp300.000 per 3 bulan)
 
 Isi:
 - Komunitas dan bimbingan: komunitas eksklusif dan support, ruang feedback bareng coach clipper berpengalaman, review clip harian, akses ke para top earner, 2 webinar eksklusif dan 2 Live Q&A tiap bulan, semua rekaman webinar sebelumnya.

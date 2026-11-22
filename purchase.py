@@ -86,8 +86,8 @@ PRODUCTS = {
         "plans": {
             "1b": {"label": "1 Bulan", "price": 229_000, "days": 30, "renewal": "Rp199.000 per bulan",
                    "renew_price": 199_000, "renew_was": 249_000},
-            "3b": {"label": "3 Bulan", "price": 389_000, "days": 90, "renewal": "Rp100.000 per 3 bulan",
-                   "renew_price": 100_000, "renew_was": 450_000},
+            "3b": {"label": "3 Bulan", "price": 389_000, "days": 90, "renewal": "Rp300.000 per 3 bulan",
+                   "renew_price": 300_000, "renew_was": 450_000},
         },
         "panel_title": "📘 Full Clipping Blueprint (ELITE CLASS)",
         "panel": (
@@ -99,7 +99,7 @@ PRODUCTS = {
             "dan mulai membangun hasil pertamamu.\n\n"
             "🥇 **FULL CLIPPING BLUEPRINT: 3 BULAN** 🔥 *PALING POPULER*\n"
             "💰 Harga: **Rp389.000**\n"
-            "🔄 Perpanjangan Rp100.000/3 bulan.\n"
+            "🔄 Perpanjangan Rp300.000/3 bulan.\n"
             "🎯 Cocok buat kamu yang serius membangun skill clipping, konsisten berproses, "
             "dan punya waktu lebih panjang untuk mengejar hasil pertamamu."
             + DIV +

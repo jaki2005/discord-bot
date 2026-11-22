@@ -898,6 +898,36 @@ async def perpanjang_daftar(interaction: discord.Interaction):
                                     allowed_mentions=discord.AllowedMentions.none())
 
 
+
+# Panels already posted in channels keep their old text, so on startup the bot edits its own
+# panel messages to the current prices and copy (no need to re-post after a price change).
+PANEL_CHANNELS = {
+    "blueprint": os.getenv("BLUEPRINT_CHANNEL_ID", "").strip() or "1509072043516235796",
+    "mentoring": os.getenv("MENTORING_CHANNEL_ID", "").strip() or "1560280519827136643",
+}
+
+
+async def refresh_panels(bot) -> None:
+    targets = [(cid, lambda k=k: P.panel_embed(k)) for k, cid in PANEL_CHANNELS.items()]
+    if RENEW_CHANNEL_ID:
+        targets.append((str(RENEW_CHANNEL_ID), panel_embed))
+    for cid, build in targets:
+        ch = bot.get_channel(int(cid)) if str(cid).isdigit() else None
+        if not isinstance(ch, discord.TextChannel):
+            continue
+        fresh = build()
+        try:
+            async for msg in ch.history(limit=50):
+                if msg.author.id != bot.user.id or not msg.embeds or msg.embeds[0].title != fresh.title:
+                    continue
+                old = msg.embeds[0]
+                if (old.description, [(f.name, f.value) for f in old.fields]) != \
+                        (fresh.description, [(f.name, f.value) for f in fresh.fields]):
+                    await msg.edit(embed=fresh)
+                    print(f"[panels] updated panel in #{ch.name}", flush=True)
+        except discord.HTTPException as e:
+            print(f"[panels] could not refresh #{ch.name}: {e}", flush=True)
+
 def setup(bot) -> None:
     bot.tree.add_command(perpanjang)
     original_hook = bot.setup_hook
@@ -913,5 +943,6 @@ def setup(bot) -> None:
     async def _start():
         if not loop.is_running():
             loop.start()
+            await refresh_panels(bot)
 
     bot.add_listener(_start, "on_ready")
