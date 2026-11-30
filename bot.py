@@ -340,6 +340,7 @@ if __name__ == "__main__":
     import booking  # Booking 1-on-1 tickets for Mentoring members (coach role)
     import say  # /kirim and /edit-pesan: staff post as NusaKlip AI
     import honeypot  # room jebakan: auto-remove compromised accounts that post there
+    import legacy  # old manual member channels: text list + archive
     import content_rewards  # Content Rewards sign-up panel with a link button
     import consult_ai  # AI sales assistant in Konsultasi Akses tickets (needs ANTHROPIC_API_KEY)
 
@@ -350,6 +351,7 @@ if __name__ == "__main__":
     booking.setup(bot)
     say.setup(bot)
     honeypot.setup(bot)
+    legacy.setup(bot)
     content_rewards.setup(bot)
     consult_ai.setup(bot)
     try:
