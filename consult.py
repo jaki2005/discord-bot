@@ -19,6 +19,7 @@ import asyncio
 import io
 import os
 import re
+import time
 import traceback
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -65,6 +66,17 @@ def is_staff(member) -> bool:
     if member.guild_permissions.manage_guild:
         return True
     return bool(STAFF_ROLE_ID and any(r.id == STAFF_ROLE_ID for r in member.roles))
+
+
+WORK_HOURS_TEXT = "Senin sampai Sabtu, jam 08.00 sampai 22.00 WIB"
+CALL_COOLDOWN_SECONDS = 600
+_last_call: dict[int, float] = {}
+
+
+def in_work_hours() -> bool:
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("Asia/Jakarta"))
+    return now.weekday() <= 5 and 8 <= now.hour < 22
 
 
 def staff_mention(guild: discord.Guild) -> str:
@@ -166,6 +178,7 @@ def panel_embed() -> discord.Embed:
             "role belum masuk, atau pembayaran belum diverifikasi?\n\n"
             "Klik tombol **Konsultasi** di bawah. Bot bakal bukain ticket pribadi buat kamu, "
             "dan tim admin NusaKlip bakal bales secepatnya.\n\n"
+            f"🕗 **Jam kerja admin:** {WORK_HOURS_TEXT}.\n\n"
             f"-# Pertanyaan seputar clipping atau campaign (clip ditolak, payout, dll) tanya di "
             f"{redirect_ref()} ya, banyak member lain yang bisa bantu di sana."
         ),
@@ -232,7 +245,8 @@ class PanelView(LoggedView):
                 "• Mau tanya soal **Blueprint** atau **Mentoring**? Tulis aja yang pengen kamu tahu.\n"
                 "• Ada **kendala teknis**? Jelasin masalahnya dan sertakan screenshot.\n"
                 "• Soal **pembayaran**? Sertakan screenshot bukti bayarnya.\n\n"
-                "Kalau udah beres, klik **Selesai, tutup ticket**."
+                "Butuh admin langsung? Klik **Panggil Admin**. Kalau udah beres, klik **Selesai, tutup ticket**.\n\n"
+                f"🕗 **Jam kerja admin:** {WORK_HOURS_TEXT}. Di luar jam itu, admin bales begitu online."
                 + ("\n\n🤖 Asisten AI NusaKlip bakal bantu jawab duluan, tim admin juga bisa nimbrung."
                    if os.getenv("ANTHROPIC_API_KEY", "").strip()
                    and os.getenv("AI_ENABLED", "true").strip().lower() != "false" else "")
@@ -272,6 +286,27 @@ class TicketView(LoggedView):
         await interaction.response.send_message("Oke, ticket ditutup. Transkripnya disimpan. 🙏")
         if not await close_ticket(interaction.channel, f"ditutup oleh {interaction.user}"):
             await interaction.followup.send("Transkrip gagal disimpan, jadi ticket nggak dihapus.", ephemeral=True)
+
+    @discord.ui.button(label="Panggil Admin", emoji="🔔", style=discord.ButtonStyle.primary,
+                       custom_id="nk:kons:call")
+    async def call_admin(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not await _can_close(interaction):
+            await interaction.response.send_message("Tombol ini buat pemilik ticket.", ephemeral=True)
+            return
+        ch = interaction.channel
+        wait = CALL_COOLDOWN_SECONDS - (time.time() - _last_call.get(ch.id, 0))
+        if wait > 0:
+            await interaction.response.send_message(
+                f"Admin udah dipanggil barusan. Tunggu sekitar {int(wait // 60) + 1} menit lagi ya.", ephemeral=True)
+            return
+        _last_call[ch.id] = time.time()
+        note = ("" if in_work_hours()
+                else f"\n-# Sekarang di luar jam kerja ({WORK_HOURS_TEXT}), admin bales begitu online.")
+        await interaction.response.send_message(
+            f"🔔 {staff_mention(interaction.guild)}, {interaction.user.mention} minta dibantu admin di ticket ini."
+            + note,
+            allowed_mentions=discord.AllowedMentions(roles=True, users=False),
+        )
 
 
 class LegacyIrrelevantView(LoggedView):
