@@ -75,7 +75,7 @@ VIP_GUIDE_CHANNEL_ID = os.getenv("VIP_GUIDE_CHANNEL_ID", "").strip()
 BOOKING_CHANNEL_ID = os.getenv("BOOKING_CHANNEL_ID", "").strip()
 HELP_CHANNEL_ID = os.getenv("HELP_CHANNEL_ID", "").strip()
 
-DIV = "\n\u200b\n_________________________\n\n"
+DIV = "\n\n"
 
 PRODUCTS = {
     "blueprint": {
@@ -169,6 +169,8 @@ PRODUCTS = {
             "progress, dan arahan berkelanjutan selama 3 bulan."
             + DIV +
             "🏆 **APA YANG KAMU DAPATKAN?**\n\n"
+            "🔥 **Mentoring bebas, bisa setiap hari.** Tanya, minta review, atau diskusi kapan pun kamu butuh.\n"
+            "🔥 **Didampingi sampai payout pertamamu cair.**\n"
             "✅ Semua benefit Full Clipping Blueprint: komunitas, materi, peluang, dan tools.\n"
             "✅ Pendampingan langsung bersama mentor.\n"
             "✅ Sesi mentoring personal, bukan hanya materi.\n"
@@ -339,6 +341,8 @@ def upgrade_panel_embed() -> discord.Embed:
         f"💰 **Harga upgrade**\n{lines}"
         + DIV +
         "🏆 **YANG KAMU DAPETIN TAMBAHAN**\n\n"
+        "🔥 **Mentoring bebas, bisa setiap hari**\n"
+        "🔥 **Didampingi sampai payout pertamamu cair**\n"
         "✅ Pendampingan langsung bareng mentor\n"
         "✅ Sesi mentoring personal, bukan cuma materi\n"
         "✅ Target dan evaluasi progress yang disesuaikan sama kamu\n"

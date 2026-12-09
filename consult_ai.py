@@ -62,6 +62,7 @@ def system_prompt() -> str:
     refs = {
         "blueprint_ch": _ref("BLUEPRINT_CHANNEL_ID", "full-clipping-blueprint", "1509072043516235796"),
         "mentoring_ch": _ref("MENTORING_CHANNEL_ID", "mentoring-ekslusif", "1560280519827136643"),
+        "upgrade_ch": _ref("UPGRADE_CHANNEL_ID", "upgrade-ke-mentoring", "1580209832428961862"),
         "renew_ch": _ref("RENEW_CHANNEL_ID", "perpanjang-akses"),
         "help_ch": _ref("HELP_CHANNEL_ID", "bantuan"),
         "guide_ch": _ref("GUIDE_CHANNEL_ID", "panduan-gratis-content-rewards"),
