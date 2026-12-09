@@ -274,6 +274,13 @@ class TicketView(LoggedView):
             await interaction.followup.send("Transkrip gagal disimpan, jadi ticket nggak dihapus.", ephemeral=True)
 
 
+class LegacyIrrelevantView(LoggedView):
+    """Keeps the old "Nggak Relevan" button (in tickets opened before) from failing.
+    New tickets no longer show it; staff use /konsultasi tidak-relevan instead."""
+
+    def __init__(self):
+        super().__init__(timeout=None)
+
     @discord.ui.button(label="Nggak Relevan", emoji="🚫", style=discord.ButtonStyle.danger,
                        custom_id="nk:kons:irrelevant")
     async def irrelevant(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -412,6 +419,7 @@ def setup(bot) -> None:
         await original_hook()
         bot.add_view(PanelView())
         bot.add_view(TicketView())
+        bot.add_view(LegacyIrrelevantView())
         bot.add_view(ReminderView())
 
     bot.setup_hook = setup_hook
