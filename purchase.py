@@ -318,15 +318,40 @@ async def save_state(msg: discord.Message, state: dict) -> None:
 def panel_embed(product: str) -> discord.Embed:
     p = PRODUCTS[product]
     desc = p["panel"]
-    if product == "mentoring":
-        lines = "\n".join(
-            f"• {info['label']}: **{rupiah(plan_price(product, pl, True))}** ~~{rupiah(info['price'])}~~"
-            for pl, info in p["plans"].items()
-        )
-        desc += (DIV + "⬆️ **UDAH PUNYA FULL CLIPPING BLUEPRINT AKTIF?**\n\n"
-                 f"Upgrade ke Mentoring Eksklusif dengan harga khusus:\n{lines}\n\n"
-                 "Klik tombol **Upgrade dari Blueprint** di bawah. Masa Mentoring dihitung mulai hari kamu upgrade.")
     e = discord.Embed(title=p["panel_title"], description=desc, color=COLOR)
+    e.set_footer(text="NusaKlip • Pembayaran via QRIS")
+    return e
+
+
+UPGRADE_CHANNEL_ID = os.getenv("UPGRADE_CHANNEL_ID", "").strip() or "1580209832428961862"
+MENTORING_CHANNEL_REF = os.getenv("MENTORING_CHANNEL_ID", "").strip() or "1560280519827136643"
+
+
+def upgrade_panel_embed() -> discord.Embed:
+    p = PRODUCTS["mentoring"]
+    lines = "\n".join(
+        f"• {info['label']}: **{rupiah(plan_price('mentoring', pl, True))}** ~~{rupiah(info['price'])}~~"
+        for pl, info in p["plans"].items()
+    )
+    desc = (
+        "Udah join **Full Clipping Blueprint** dan pengen dibimbing langsung sama mentor? "
+        "Upgrade ke **Mentoring Eksklusif** dengan harga khusus member Blueprint.\n\n"
+        f"💰 **Harga upgrade**\n{lines}"
+        + DIV +
+        "🏆 **YANG KAMU DAPETIN TAMBAHAN**\n\n"
+        "✅ Pendampingan langsung bareng mentor\n"
+        "✅ Sesi mentoring personal, bukan cuma materi\n"
+        "✅ Target dan evaluasi progress yang disesuaikan sama kamu\n"
+        "✅ Prioritas review clip dari mentor\n"
+        "✅ Arahan strategi buat bantu kamu dapet hasil pertama"
+        + DIV +
+        "📩 **CARA UPGRADE**\n\n"
+        "Klik tombol **Upgrade dari Blueprint** di bawah, pilih durasi, isi form singkat, "
+        "lalu lanjut bayar via **QRIS** di room pembayaran pribadimu. "
+        "Masa Mentoring dihitung mulai hari kamu upgrade.\n\n"
+        f"-# Channel ini cuma kelihatan buat member Blueprint aktif. Mau lihat detail lengkap Mentoring? Cek <#{MENTORING_CHANNEL_REF}>."
+    )
+    e = discord.Embed(title="⬆️ Upgrade ke Mentoring Eksklusif", description=desc, color=COLOR)
     e.set_footer(text="NusaKlip • Pembayaran via QRIS")
     return e
 
@@ -404,7 +429,7 @@ class UpgradeButton(discord.ui.Button):
         if role_id_for("blueprint") not in role_ids:
             await interaction.response.send_message(
                 "Harga upgrade khusus buat member yang **Full Clipping Blueprint**-nya masih aktif. "
-                "Kamu tetap bisa ambil Mentoring lewat tombol 1 Bulan atau 3 Bulan di atas ya.",
+                f"Kamu tetap bisa ambil Mentoring lewat tombol 1 Bulan atau 3 Bulan di <#{MENTORING_CHANNEL_REF}> ya.",
                 ephemeral=True)
             return
         await interaction.response.send_message(
@@ -434,8 +459,12 @@ class PanelView(LoggedView):
         super().__init__(timeout=None)
         self.add_item(PlanButton(product, "1b"))
         self.add_item(PlanButton(product, "3b"))
-        if product == "mentoring":
-            self.add_item(UpgradeButton())
+
+
+class UpgradePanelView(LoggedView):
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(UpgradeButton())
 
 
 # ---------------------------------------------------------------------------
@@ -975,6 +1004,7 @@ def setup(bot) -> None:
         await original_hook()
         for product in PRODUCTS:
             bot.add_view(PanelView(product))
+        bot.add_view(UpgradePanelView())
         bot.add_view(RoomView())
 
     bot.setup_hook = setup_hook

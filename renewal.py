@@ -908,25 +908,37 @@ PANEL_CHANNELS = {
 
 
 async def refresh_panels(bot) -> None:
-    targets = [(cid, lambda k=k: P.panel_embed(k)) for k, cid in PANEL_CHANNELS.items()]
+    # (channel id, embed builder, view builder, post_if_missing)
+    targets = [(cid, lambda k=k: P.panel_embed(k), lambda k=k: P.PanelView(k), False)
+               for k, cid in PANEL_CHANNELS.items()]
+    targets.append((P.UPGRADE_CHANNEL_ID, P.upgrade_panel_embed, P.UpgradePanelView, True))
     if RENEW_CHANNEL_ID:
-        targets.append((str(RENEW_CHANNEL_ID), panel_embed))
-    for cid, build in targets:
+        targets.append((str(RENEW_CHANNEL_ID), panel_embed, None, False))
+    for cid, build, build_view, post_if_missing in targets:
         ch = bot.get_channel(int(cid)) if str(cid).isdigit() else None
         if not isinstance(ch, discord.TextChannel):
             continue
         fresh = build()
+        found = False
         try:
             async for msg in ch.history(limit=50):
                 if msg.author.id != bot.user.id or not msg.embeds or msg.embeds[0].title != fresh.title:
                     continue
+                found = True
                 old = msg.embeds[0]
                 if (old.description, [(f.name, f.value) for f in old.fields]) != \
                         (fresh.description, [(f.name, f.value) for f in fresh.fields]):
-                    await msg.edit(embed=fresh)
+                    if build_view:
+                        await msg.edit(embed=fresh, view=build_view())
+                    else:
+                        await msg.edit(embed=fresh)
                     print(f"[panels] updated panel in #{ch.name}", flush=True)
+            if not found and post_if_missing and build_view:
+                await ch.send(embed=fresh, view=build_view())
+                print(f"[panels] posted new panel in #{ch.name}", flush=True)
         except discord.HTTPException as e:
             print(f"[panels] could not refresh #{ch.name}: {e}", flush=True)
+
 
 def setup(bot) -> None:
     bot.tree.add_command(perpanjang)
