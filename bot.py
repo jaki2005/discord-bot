@@ -342,6 +342,7 @@ if __name__ == "__main__":
     import honeypot  # room jebakan: auto-remove compromised accounts that post there
     import legacy  # old manual member channels: text list + archive
     import content_rewards  # Content Rewards sign-up panel with a link button
+    import guide_panel  # free guide panel with a link button
     import consult_ai  # AI sales assistant in Konsultasi Akses tickets (needs ANTHROPIC_API_KEY)
 
     archive.setup(bot)
@@ -353,6 +354,7 @@ if __name__ == "__main__":
     honeypot.setup(bot)
     legacy.setup(bot)
     content_rewards.setup(bot)
+    guide_panel.setup(bot)
     consult_ai.setup(bot)
     try:
         bot.run(BOT_TOKEN)
