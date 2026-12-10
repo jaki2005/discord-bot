@@ -10,6 +10,7 @@ It cannot edit or delete posts written by a person, so an old hand-written post 
 """
 
 import os
+from pathlib import Path
 
 import discord
 from discord import app_commands
@@ -19,6 +20,8 @@ import purchase as P
 LINK = os.getenv("GUIDE_LINK", "https://nusaklip.com/panduan-discord").strip()
 CHANNEL_ID = os.getenv("GUIDE_CHANNEL_ID", "").strip() or "1505853241559093370"
 TITLE = "📘 Panduan Gratis Content Rewards"
+PREVIEW = Path(__file__).parent / "assets" / "panduan-preview.jpg"
+PREVIEW_NAME = "panduan-preview.jpg"
 
 
 def panel_embed() -> discord.Embed:
@@ -26,17 +29,22 @@ def panel_embed() -> discord.Embed:
         title=TITLE,
         description=(
             "Baru mulai clipping atau masih bingung cara kerjanya? Baca panduan ini dulu sebelum nanya. "
-            "Pertanyaan yang paling sering muncul di server udah kita rangkum jadi satu panduan gratis "
-            "yang ngajarin kamu mulai dari nol, step by step, dalam 13 bab.\n\n"
+            "Pertanyaan yang paling sering muncul di server udah kita rangkum jadi satu panduan yang ngajarin "
+            "kamu mulai dari nol, step by step, dalam 13 bab.\n\n"
             "Mulainya dari **apa itu Content Rewards** dan **cara daftarnya**, terus lanjut sampai kamu siap "
             "ikut campaign pertamamu.\n\n"
-            "👇 Klik tombol di bawah buat mulai baca.\n\n"
-            "-# Masih ada yang belum ketemu jawabannya? Tanya di channel diskusi, banyak member yang siap bantu."
+            "🔒 **Panduan ini spesial khusus buat member Discord NusaKlip.** Nggak dibuka buat umum, "
+            "jadi jangan disebar ke luar ya.\n\n"
+            "👇 Klik tombol di bawah buat mulai baca."
         ),
         color=P.COLOR,
     )
-    e.set_footer(text="NusaKlip • Panduan gratis")
+    e.set_image(url=f"attachment://{PREVIEW_NAME}")
     return e
+
+
+def preview_file() -> discord.File:
+    return discord.File(PREVIEW, filename=PREVIEW_NAME)
 
 
 def panel_view() -> discord.ui.View:
@@ -58,11 +66,12 @@ async def ensure_panel(bot) -> None:
             if not _is_panel(msg, bot.user.id):
                 continue
             has_button = any(getattr(c, "url", None) == LINK for row in msg.components for c in row.children)
-            if msg.embeds[0].description != panel_embed().description or not has_button:
-                await msg.edit(embed=panel_embed(), view=panel_view())
+            if (msg.embeds[0].description != panel_embed().description or not has_button
+                    or not msg.attachments or msg.embeds[0].footer.text):
+                await msg.edit(embed=panel_embed(), view=panel_view(), attachments=[preview_file()])
                 print(f"[guide] updated panel in #{ch.name}", flush=True)
             return
-        await ch.send(embed=panel_embed(), view=panel_view())
+        await ch.send(embed=panel_embed(), view=panel_view(), file=preview_file())
         print(f"[guide] posted panel in #{ch.name}", flush=True)
     except discord.HTTPException as e:
         print(f"[guide] could not post in #{ch.name}: {e}", flush=True)
@@ -87,7 +96,7 @@ async def pasang(interaction: discord.Interaction, channel: discord.TextChannel 
             if _is_panel(msg, interaction.client.user.id):
                 await msg.delete()
                 removed += 1
-        await target.send(embed=panel_embed(), view=panel_view())
+        await target.send(embed=panel_embed(), view=panel_view(), file=preview_file())
     except discord.Forbidden:
         await interaction.followup.send(f"Bot nggak bisa kirim atau hapus pesan di {target.mention}.", ephemeral=True)
         return
