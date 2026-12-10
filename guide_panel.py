@@ -32,12 +32,11 @@ def panel_embed() -> discord.Embed:
             "Pertanyaan yang paling sering muncul di server udah kita rangkum jadi satu panduan yang ngajarin "
             "kamu mulai dari nol, step by step, dalam 13 bab.\n\n"
             "**Yang dibahas:**\n"
-            "🇺🇸 Cara mulai akun dan target audiens **Tier 1 (USA)** biar CPM lebih tinggi\n"
+            "🇺🇸 Cara mulai akun dan target audiens **Tier 1 (USA)**\n"
             "🔥 Warm-up akun yang benar, berapa video per hari, dan jam upload terbaik\n"
             "🏢 Agensi yang kami rekomendasiin dan cara milih campaign yang bagus\n"
             "⏱️ Aturan submit, ikut banyak campaign sekaligus, sampai views 0 sampai 1K yang ternyata normal\n\n"
-            "🔒 **Panduan ini spesial khusus buat member Discord NusaKlip.** Nggak dibuka buat umum, "
-            "jadi jangan disebar ke luar ya.\n\n"
+            "🔒 **Panduan ini spesial khusus buat member Discord NusaKlip.**\n\n"
             "👇 Klik tombol di bawah buat mulai baca."
         ),
         color=P.COLOR,
