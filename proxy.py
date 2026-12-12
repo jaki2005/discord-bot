@@ -23,6 +23,7 @@ import consult as C
 import purchase as P
 
 PROXY_CATEGORY_ID = C._id("PROXY_CATEGORY_ID")
+PROXY_CHANNEL_ID = os.getenv("PROXY_CHANNEL_ID", "").strip() or "1581239179835088977"
 TOPIC_PREFIX = "🌐 Pesan Proxy"
 COLOR = 0x3498DB
 MAX_PROXIES = 20
@@ -261,6 +262,24 @@ class TicketView(discord.ui.View):
             await interaction.followup.send("Transkrip gagal disimpan, jadi ticket nggak dihapus.", ephemeral=True)
 
 
+async def ensure_panel(bot) -> None:
+    """Post the panel in the proxy channel if it has none; keep its text current."""
+    ch = bot.get_channel(int(PROXY_CHANNEL_ID)) if PROXY_CHANNEL_ID.isdigit() else None
+    if not isinstance(ch, discord.TextChannel):
+        return
+    fresh = panel_embed()
+    try:
+        async for msg in ch.history(limit=50):
+            if msg.author.id == bot.user.id and msg.embeds and msg.embeds[0].title == fresh.title:
+                if msg.embeds[0].description != fresh.description:
+                    await msg.edit(embed=fresh, view=PanelView())
+                return
+        await ch.send(embed=fresh, view=PanelView())
+        print(f"[proxy] posted panel in #{ch.name}", flush=True)
+    except discord.HTTPException as e:
+        print(f"[proxy] could not post panel in #{ch.name}: {e}", flush=True)
+
+
 group = app_commands.Group(name="proxy", description="Ticket Pesan Proxy", guild_only=True,
                            default_permissions=discord.Permissions(manage_guild=True))
 
@@ -287,3 +306,10 @@ def setup(bot) -> None:
         bot.add_view(TicketView())
 
     bot.setup_hook = setup_hook
+
+    async def _once():
+        if not getattr(bot, "_proxy_checked", False):
+            bot._proxy_checked = True
+            await ensure_panel(bot)
+
+    bot.add_listener(_once, "on_ready")
