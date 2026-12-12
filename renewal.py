@@ -117,7 +117,7 @@ async def latest_record(guild, user_id: int, product: str):
 
 
 async def write_record(guild, member, product, plan, expires, staff, role, *, kind="baru",
-                       email="-", whop_user="-", dm_ok=True) -> discord.Message | None:
+                       email="-", whop_user="-", dm_ok=True, upgrade=None) -> discord.Message | None:
     ch = log_channel(guild)
     if ch is None:
         return None
@@ -128,7 +128,7 @@ async def write_record(guild, member, product, plan, expires, staff, role, *, ki
     e = discord.Embed(title=f"{title}: {p['name']} ({info['label']})", url=record_url(state), color=GREEN)
     e.add_field(name="Member", value=f"{member.mention}\n`{member.id}`")
     if kind in ("baru", "upgrade"):
-        harga = P.rupiah(P.plan_price(product, plan, kind == "upgrade"))
+        harga = P.rupiah(P.plan_price(product, plan, (upgrade or "1b") if kind == "upgrade" else False))
     else:
         harga = P.rupiah(info["renew_price"])
     e.add_field(name="Harga", value=harga)
@@ -208,7 +208,7 @@ async def other_product_live(guild, user_id: int, product: str, now: datetime) -
 
 
 async def on_new_access(guild, member, product, plan, expires, staff, role, email, whop_user, dm_ok,
-                        upgrade: bool = False):
+                        upgrade=None):
     """Called by purchase.py after a Buka Akses verification."""
     alum = alumni_role(guild)
     if alum and alum in member.roles:
@@ -217,7 +217,8 @@ async def on_new_access(guild, member, product, plan, expires, staff, role, emai
         except discord.HTTPException:
             pass
     await write_record(guild, member, product, plan, expires, staff, role,
-                       kind="upgrade" if upgrade else "baru", email=email, whop_user=whop_user, dm_ok=dm_ok)
+                       kind="upgrade" if upgrade else "baru", email=email, whop_user=whop_user, dm_ok=dm_ok,
+                       upgrade=upgrade)
 
 
 async def dm(member, text: str) -> bool:

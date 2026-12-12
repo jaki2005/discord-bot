@@ -89,7 +89,7 @@ Isi:
 Semua isi Blueprint, ditambah dibimbing langsung oleh mentor sampai hasil pertama kelihatan.
 - 1 Bulan: **Rp389.000** (perpanjangan Rp389.000 per bulan)
 - 3 Bulan: **Rp829.000** (paling populer, perpanjangan Rp829.000 per 3 bulan)
-- Upgrade dari Blueprint yang masih aktif: 1 Bulan **Rp289.000**, 3 Bulan **Rp629.000** (tombol "Upgrade dari Blueprint" di {upgrade_ch}). Masa Mentoring dihitung mulai hari upgrade.
+- Upgrade dari Blueprint yang masih aktif (harga beda tergantung paket Blueprint yang dipegang): kalau pegang Blueprint 1 Bulan, Mentoring 1 Bulan **Rp289.000** dan 3 Bulan **Rp629.000**. Kalau pegang Blueprint 3 Bulan, Mentoring 1 Bulan **Rp239.000** dan 3 Bulan **Rp529.000**. Harga dipilih otomatis dari paket Blueprint member (tombol "Upgrade dari Blueprint" di {upgrade_ch}). Masa Mentoring dihitung mulai hari upgrade.
 
 Tambahan dari Blueprint: sesi mentoring personal, target dan evaluasi progres yang dipersonalisasi, prioritas review clip dari mentor, sesi 1-on-1 bareng coach (sekitar 1 jam, jadwalnya diatur setelah gabung). Poin yang perlu ditekankan: mentoringnya bebas, bisa setiap hari (member bebas nanya atau minta review kapan aja), dan didampingi sampai payout pertama cair.
 Kuota mentoring dibatasi biar kualitas terjaga, tapi jangan sebut jumlah slot.

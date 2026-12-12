@@ -63,9 +63,12 @@ WARNING_MARKER = "⏳ Pengingat:"
 STATE_BASE = "https://nusaklip.online/"
 
 # Upgrade Blueprint -> Mentoring: fixed discount for members who still hold the Blueprint role.
+# Keyed by the Blueprint plan the member holds, then by the Mentoring plan they upgrade to.
 UPGRADE_DISCOUNT = {
-    "1b": int(os.getenv("UPGRADE_DISCOUNT_1B", "100000")),
-    "3b": int(os.getenv("UPGRADE_DISCOUNT_3B", "200000")),
+    "1b": {"1b": int(os.getenv("UPGRADE_DISCOUNT_1B", "100000")),
+           "3b": int(os.getenv("UPGRADE_DISCOUNT_3B", "200000"))},
+    "3b": {"1b": int(os.getenv("UPGRADE_DISCOUNT_FROM3B_1B", "150000")),
+           "3b": int(os.getenv("UPGRADE_DISCOUNT_FROM3B_3B", "300000"))},
 }
 ROOM_PREFIXES = ("⏳", "✅", "👑")
 
@@ -259,9 +262,17 @@ def parse_state_url(url: str | None) -> dict | None:
     return q
 
 
-def plan_price(product: str, plan: str, upgrade: bool = False) -> int:
+def upgrade_tier(upgrade) -> str | None:
+    """Falsy -> not an upgrade. Otherwise the Blueprint plan held ("3b"), anything else counts as "1b"."""
+    if not upgrade or str(upgrade) == "0":
+        return None
+    return "3b" if str(upgrade) == "3b" else "1b"
+
+
+def plan_price(product: str, plan: str, upgrade=False) -> int:
     price = PRODUCTS[product]["plans"][plan]["price"]
-    return price - UPGRADE_DISCOUNT.get(plan, 0) if upgrade else price
+    tier = upgrade_tier(upgrade)
+    return price - UPGRADE_DISCOUNT[tier].get(plan, 0) if tier else price
 
 
 def topic_text(state: dict) -> str:
@@ -331,10 +342,14 @@ MENTORING_CHANNEL_REF = os.getenv("MENTORING_CHANNEL_ID", "").strip() or "156028
 
 def upgrade_panel_embed() -> discord.Embed:
     p = PRODUCTS["mentoring"]
-    lines = "\n".join(
-        f"• {info['label']}: **{rupiah(plan_price('mentoring', pl, True))}** ~~{rupiah(info['price'])}~~"
-        for pl, info in p["plans"].items()
-    )
+    def block(held: str) -> str:
+        return "\n".join(
+            f"• Mentoring {info['label']}: **{rupiah(plan_price('mentoring', pl, held))}** ~~{rupiah(info['price'])}~~"
+            for pl, info in p["plans"].items()
+        )
+
+    lines = (f"**Kamu pegang Blueprint 1 Bulan**\n{block('1b')}\n\n"
+             f"**Kamu pegang Blueprint 3 Bulan**\n{block('3b')}")
     desc = (
         "Udah join **Full Clipping Blueprint** dan pengen dibimbing langsung sama mentor? "
         "Upgrade ke **Mentoring Eksklusif** dengan harga khusus member Blueprint.\n\n"
@@ -436,25 +451,37 @@ class UpgradeButton(discord.ui.Button):
                 f"Kamu tetap bisa ambil Mentoring lewat tombol 1 Bulan atau 3 Bulan di <#{MENTORING_CHANNEL_REF}> ya.",
                 ephemeral=True)
             return
-        await interaction.response.send_message(
-            "Pilih durasi Mentoring yang mau kamu ambil:", view=UpgradeChoice(), ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        held = "1b"  # members without a record (old manual system) count as Blueprint 1 Bulan
+        try:
+            import renewal  # lazy: renewal imports this module
+            _, rec = await renewal.latest_record(interaction.guild, member.id, "blueprint")
+            if rec and rec.get("pl") == "3b":
+                held = "3b"
+        except Exception as e:
+            print(f"[upgrade] could not read Blueprint record: {type(e).__name__}: {e}", flush=True)
+        label = PRODUCTS["blueprint"]["plans"][held]["label"]
+        await interaction.followup.send(
+            f"Blueprint kamu: **{label}**. Pilih durasi Mentoring yang mau kamu ambil:",
+            view=UpgradeChoice(held), ephemeral=True)
 
 
 class UpgradeChoice(discord.ui.View):
-    def __init__(self):
+    def __init__(self, held: str = "1b"):
         super().__init__(timeout=180)
+        self.held = held
         for plan, info in PRODUCTS["mentoring"]["plans"].items():
             btn = discord.ui.Button(
-                label=f"{info['label']} · {rupiah(plan_price('mentoring', plan, True))}",
+                label=f"{info['label']} · {rupiah(plan_price('mentoring', plan, held))}",
                 emoji="💎" if plan == "1b" else "🚀",
                 style=discord.ButtonStyle.success if plan == "1b" else discord.ButtonStyle.primary,
             )
-            btn.callback = self._make(plan)
+            btn.callback = self._make(plan, held)
             self.add_item(btn)
 
-    def _make(self, plan):
+    def _make(self, plan, held):
         async def cb(interaction: discord.Interaction):
-            await interaction.response.send_modal(PurchaseForm("mentoring", plan, upgrade=True))
+            await interaction.response.send_modal(PurchaseForm("mentoring", plan, upgrade=held))
         return cb
 
 
@@ -492,7 +519,7 @@ class PurchaseForm(discord.ui.Modal):
         max_length=10,
     )
 
-    def __init__(self, product: str, plan: str, upgrade: bool = False):
+    def __init__(self, product: str, plan: str, upgrade=False):
         p = PRODUCTS[product]
         label = p["plans"][plan]["label"]
         title = f"Upgrade ke Mentoring {label}" if upgrade else f"Daftar {p['name']} {label}"
@@ -544,7 +571,7 @@ class PurchaseForm(discord.ui.Modal):
 
         state = {"u": member.id, "p": self.product, "pl": self.plan, "s": "pending"}
         if self.upgrade:
-            state["up"] = 1
+            state["up"] = upgrade_tier(self.upgrade)
         whop_user = self.whop_username.value.strip()
         prefix = "upgrade" if self.upgrade else PRODUCTS[self.product]["short"]
         name = f"{prefix}-{self.plan.replace('b', 'bln')}-{slug(member.name)}"
@@ -581,7 +608,7 @@ class PurchaseForm(discord.ui.Modal):
 def room_embed(product, plan, member, state, email, whop_user):
     p = PRODUCTS[product]
     info = p["plans"][plan]
-    upgrade = bool(state.get("up"))
+    upgrade = state.get("up")
     price = rupiah(plan_price(product, plan, upgrade))
     e = discord.Embed(
         title=f"{p['emoji']} {p['name']}: Paket {info['label']}" + (" (Upgrade)" if upgrade else ""),
@@ -804,7 +831,7 @@ class RoomView(LoggedView):
         email, whop_user = room_whop(msg)
         import renewal  # lazy: renewal imports this module
         await renewal.on_new_access(guild, member, product, plan, expires, interaction.user, role,
-                                    email, whop_user, dm_ok, upgrade=bool(state.get("up")))
+                                    email, whop_user, dm_ok, upgrade=upgrade_tier(state.get("up")))
 
     @discord.ui.button(label="Tutup Room", emoji="❌",
                        style=discord.ButtonStyle.secondary, custom_id="nk:pay:close")
