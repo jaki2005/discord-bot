@@ -82,6 +82,7 @@ def panel_embed() -> discord.Embed:
             "2. Isi form singkat (device yang kamu pakai dan berapa lama mau pakai proxy)\n"
             "3. Admin konfirmasi harga di ticket, lalu kamu bayar via **QRIS**\n"
             "4. Setelah pembayaran diverifikasi, admin kirim detail proxy-nya di ticket yang sama\n\n"
+            "📚 **Tutorial cara pasang dan pakai proxy** ada di **Full Clipping Blueprint NusaKlip** di WHOP.\n\n"
             f"🕗 **Jam kerja admin:** {C.WORK_HOURS_TEXT}."
         ),
         color=COLOR,
@@ -221,7 +222,8 @@ class CredentialForm(discord.ui.Modal, title="Kirim Credential Proxy"):
         embeds = [credential_embed(i, len(ok), *c) for i, c in enumerate(ok, 1)]
         await interaction.response.send_message(
             content=(f"<@{owner}> " if owner else "") + "Proxy kamu udah siap. Salin dari kotak di bawah "
-                    "(ketuk lama di HP, atau klik ikon salin di laptop). **Jangan dibagikan ke siapa pun** ya.",
+                    "(ketuk lama di HP, atau klik ikon salin di laptop). **Jangan dibagikan ke siapa pun** ya.\n"
+                    "📚 Tutorial cara pasang dan pakai proxy ada di **Full Clipping Blueprint NusaKlip** di WHOP.",
             embeds=embeds[:10], allowed_mentions=discord.AllowedMentions(users=True))
         if len(embeds) > 10:
             for chunk in range(10, len(embeds), 10):
