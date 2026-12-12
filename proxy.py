@@ -26,7 +26,7 @@ PROXY_CATEGORY_ID = C._id("PROXY_CATEGORY_ID")
 PROXY_CHANNEL_ID = os.getenv("PROXY_CHANNEL_ID", "").strip() or "1581239179835088977"
 TOPIC_PREFIX = "🌐 Pesan Proxy"
 COLOR = 0x3498DB
-MAX_PROXIES = 20
+MAX_PROXIES = 20  # per credential paste
 
 
 def owner_of(ch) -> int | None:
@@ -79,7 +79,7 @@ def panel_embed() -> discord.Embed:
             "Butuh proxy buat akun clipping kamu? Pesan lewat sini.\n\n"
             "**Cara pesan:**\n"
             "1. Klik tombol **Pesan Proxy** di bawah\n"
-            "2. Isi form singkat (device yang kamu pakai dan jumlah proxy)\n"
+            "2. Isi form singkat (device yang kamu pakai dan berapa lama mau pakai proxy)\n"
             "3. Admin konfirmasi harga di ticket, lalu kamu bayar via **QRIS**\n"
             "4. Setelah pembayaran diverifikasi, admin kirim detail proxy-nya di ticket yang sama\n\n"
             f"🕗 **Jam kerja admin:** {C.WORK_HOURS_TEXT}."
@@ -99,20 +99,20 @@ class OrderForm(discord.ui.Modal, title="Pesan Proxy"):
             min_values=1, max_values=1, placeholder="Pilih salah satu",
         ),
     )
-    jumlah = discord.ui.Label(
-        text="Mau pesan berapa proxy?",
-        component=discord.ui.TextInput(placeholder="Contoh: 1", default="1", max_length=3))
+    durasi = discord.ui.Label(
+        text="Mau pakai proxy berapa lama?",
+        component=discord.ui.Select(
+            options=[discord.SelectOption(label=f"{n} Bulan", value=f"{n} Bulan", emoji="🗓️") for n in (1, 2, 3)],
+            min_values=1, max_values=1, placeholder="Pilih durasi",
+        ),
+    )
     catatan = discord.ui.Label(
         text="Catatan (opsional)",
         component=discord.ui.TextInput(style=discord.TextStyle.paragraph, required=False, max_length=500,
                                        placeholder="Misalnya: buat TikTok, mau lokasi USA, dll"))
 
     async def on_submit(self, interaction: discord.Interaction):
-        qty = self.jumlah.component.value.strip()
-        if not qty.isdigit() or not (1 <= int(qty) <= MAX_PROXIES):
-            await interaction.response.send_message(
-                f"Jumlah proxy harus angka 1 sampai {MAX_PROXIES}. Klik tombolnya lagi ya.", ephemeral=True)
-            return
+        durasi = self.durasi.component.values[0]
         device = self.device.component.values[0]
         guild, member = interaction.guild, interaction.user
         for ch in proxy_channels(guild):
@@ -152,7 +152,7 @@ class OrderForm(discord.ui.Modal, title="Pesan Proxy"):
                          f"🕗 **Jam kerja admin:** {C.WORK_HOURS_TEXT}."),
             color=COLOR)
         e.add_field(name="Device", value=device)
-        e.add_field(name="Jumlah proxy", value=qty)
+        e.add_field(name="Durasi", value=durasi)
         note = (self.catatan.component.value or "").strip()
         if note:
             e.add_field(name="Catatan", value=note[:500], inline=False)
