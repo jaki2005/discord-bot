@@ -869,6 +869,66 @@ async def perpanjang_panel(interaction: discord.Interaction, channel: discord.Te
     await interaction.response.send_message(f"Panel Perpanjang Akses udah dipasang di {target.mention}.", ephemeral=True)
 
 
+@perpanjang.command(name="extend", description="Tambah hari masa aktif member (Blueprint atau Mentoring/VIP)")
+@app_commands.describe(member="Member yang mau di-extend", produk="Blueprint atau Mentoring (VIP)",
+                       hari="Berapa hari yang ditambah",
+                       buat_catatan="Pilih Ya kalau member belum punya catatan masa aktif (member lama manual)")
+@app_commands.choices(produk=[app_commands.Choice(name="Blueprint", value="blueprint"),
+                              app_commands.Choice(name="Mentoring (VIP)", value="mentoring")],
+                      buat_catatan=[app_commands.Choice(name="Ya, buatin catatan baru mulai hari ini", value=1)])
+async def perpanjang_extend(interaction: discord.Interaction, member: discord.Member,
+                            produk: app_commands.Choice[str], hari: app_commands.Range[int, 1, 365],
+                            buat_catatan: app_commands.Choice[int] | None = None):
+    await interaction.response.defer(ephemeral=True)
+    guild, product = interaction.guild, produk.value
+    now = datetime.now(timezone.utc)
+    rec_msg, rec = await latest_record(guild, member.id, product)
+    reason = f"Extend {hari} hari oleh {interaction.user}"
+    try:
+        role = await make_active(member, product, reason)
+    except discord.Forbidden:
+        await interaction.followup.send("Bot nggak bisa ubah role. Cek urutan role NusaKlip AI.", ephemeral=True)
+        return
+    if rec_msg is None or rec is None:
+        if buat_catatan is None:
+            await interaction.followup.send(
+                f"{member.mention} belum punya catatan masa aktif {P.PRODUCTS[product]['name']} di bot "
+                "(kemungkinan member lama dari sistem manual). Kalau mau tetap di-extend, jalanin lagi dan pilih "
+                "**buat_catatan: Ya**. Masa aktifnya dihitung mulai hari ini.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
+        expires = now + timedelta(days=hari)
+        await write_record(guild, member, product, "1b", expires, interaction.user, role, kind="perpanjang")
+        await interaction.followup.send(
+            f"✅ Catatan baru dibuat. {member.mention} aktif {P.PRODUCTS[product]['name']} sampai "
+            f"**{P.fmt_date(expires)}** (+{hari} hari dari hari ini).", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
+    current = datetime.fromtimestamp(int(rec["x"]), timezone.utc)
+    live = rec.get("s") in LIVE
+    base = max(now, current) if live else now
+    expires = base + timedelta(days=hari)
+    state = await update_record(rec_msg, x=int(expires.timestamp()), s="active", g=None, rm=None)
+    try:
+        e = rec_msg.embeds[0]
+        note = f"+{hari} hari oleh {interaction.user.display_name} ({P.fmt_date(now)})"
+        for i, f in enumerate(e.fields):
+            if f.name == "Extend":
+                e.set_field_at(i, name="Extend", value=(f.value + "\n" + note)[-1000:], inline=False)
+                break
+        else:
+            e.add_field(name="Extend", value=note, inline=False)
+        await rec_msg.edit(embed=e)
+    except discord.HTTPException:
+        pass
+    from_text = (f"dari **{P.fmt_date(current)}**" if live
+                 else "dari hari ini (sebelumnya udah berakhir, role dipasang lagi)")
+    await interaction.followup.send(
+        f"✅ {member.mention}: {P.PRODUCTS[product]['name']} +{hari} hari {from_text}. "
+        f"Aktif sampai **{P.fmt_date(expires)}**. Pengingat dan pencabutan role ngikutin tanggal baru.",
+        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
 @perpanjang.command(name="daftar", description="Lihat member aktif dan kapan aksesnya habis")
 async def perpanjang_daftar(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
