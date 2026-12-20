@@ -176,7 +176,8 @@ def panel_embed() -> discord.Embed:
             "Mau tanya-tanya dulu soal **Full Clipping Blueprint** atau **Mentoring Eksklusif** "
             "sebelum gabung? Atau lagi ada **kendala teknis**, misalnya akses WHOP belum kebuka, "
             "role belum masuk, atau pembayaran belum diverifikasi?\n\n"
-            "Klik tombol **Konsultasi** di bawah. Bot bakal bukain ticket pribadi buat kamu, "
+            "📖 **Cek FAQ dulu** di bawah, siapa tau pertanyaanmu udah ada jawabannya. "
+            "Kalau belum ketemu, klik **Konsultasi**. Bot bakal bukain ticket pribadi buat kamu, "
             "dan tim admin NusaKlip bakal bales secepatnya.\n\n"
             f"🕗 **Jam kerja admin:** {WORK_HOURS_TEXT}.\n\n"
             f"-# Pertanyaan seputar clipping atau campaign (clip ditolak, payout, dll) tanya di "
@@ -189,6 +190,12 @@ def panel_embed() -> discord.Embed:
 class PanelView(LoggedView):
     def __init__(self):
         super().__init__(timeout=None)
+
+    @discord.ui.button(label="FAQ", emoji="📖", style=discord.ButtonStyle.secondary,
+                       custom_id="nk:kons:faq")
+    async def open_faq(self, interaction: discord.Interaction, button: discord.ui.Button):
+        import faq
+        await faq.send_faq(interaction)
 
     @discord.ui.button(label="Konsultasi", emoji="💬", style=discord.ButtonStyle.primary,
                        custom_id="nk:kons:open")
@@ -247,9 +254,6 @@ class PanelView(LoggedView):
                 "• Soal **pembayaran**? Sertakan screenshot bukti bayarnya.\n\n"
                 "Butuh admin langsung? Klik **Panggil Admin**. Kalau udah beres, klik **Selesai, tutup ticket**.\n\n"
                 f"🕗 **Jam kerja admin:** {WORK_HOURS_TEXT}. Di luar jam itu, admin bales begitu online."
-                + ("\n\n🤖 Asisten AI NusaKlip bakal bantu jawab duluan, tim admin juga bisa nimbrung."
-                   if os.getenv("ANTHROPIC_API_KEY", "").strip()
-                   and os.getenv("AI_ENABLED", "true").strip().lower() != "false" else "")
             ),
             color=COLOR,
         )
@@ -425,12 +429,20 @@ konsultasi = app_commands.Group(
 @app_commands.describe(channel="Kosongin buat channel ini")
 async def konsultasi_panel(interaction: discord.Interaction, channel: discord.TextChannel | None = None):
     target = channel or interaction.channel
+    await interaction.response.defer(ephemeral=True)
+    removed = 0
     try:
+        async for msg in target.history(limit=50):  # replace older bot panels so there is only one
+            if msg.author.id == interaction.client.user.id and msg.embeds and msg.embeds[0].title == "💬 Konsultasi Akses" \
+                    and not msg.embeds[0].url:
+                await msg.delete()
+                removed += 1
         await target.send(embed=panel_embed(), view=PanelView())
     except discord.Forbidden:
-        await interaction.response.send_message(f"Bot nggak bisa kirim pesan di {target.mention}.", ephemeral=True)
+        await interaction.followup.send(f"Bot nggak bisa kirim atau hapus pesan di {target.mention}.", ephemeral=True)
         return
-    await interaction.response.send_message(f"Panel Konsultasi Akses udah dipasang di {target.mention}.", ephemeral=True)
+    extra = f" ({removed} panel lama dihapus)" if removed else ""
+    await interaction.followup.send(f"Panel Konsultasi Akses udah dipasang di {target.mention}{extra}.", ephemeral=True)
 
 
 @konsultasi.command(name="tidak-relevan", description="Bales sopan + arahkan ke diskusi, lalu tutup ticket ini")

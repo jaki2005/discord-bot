@@ -344,7 +344,7 @@ if __name__ == "__main__":
     import content_rewards  # Content Rewards sign-up panel with a link button
     import guide_panel  # free guide panel with a link button
     import proxy  # Pesan Proxy tickets (form, QRIS, credential formatter)
-    import consult_ai  # AI sales assistant in Konsultasi Akses tickets (needs ANTHROPIC_API_KEY)
+    import faq  # Konsultasi FAQ button + /konsultasi pertanyaan export
 
     archive.setup(bot)
     purchase.setup(bot)
@@ -357,7 +357,6 @@ if __name__ == "__main__":
     content_rewards.setup(bot)
     guide_panel.setup(bot)
     proxy.setup(bot)
-    consult_ai.setup(bot)
     try:
         bot.run(BOT_TOKEN)
     except discord.HTTPException as e:
