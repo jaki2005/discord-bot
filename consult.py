@@ -29,6 +29,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 import archive
+import faq_data
 
 COLOR = 0xF5A623
 
@@ -176,8 +177,7 @@ def panel_embed() -> discord.Embed:
             "Mau tanya-tanya dulu soal **Full Clipping Blueprint** atau **Mentoring Eksklusif** "
             "sebelum gabung? Atau lagi ada **kendala teknis**, misalnya akses WHOP belum kebuka, "
             "role belum masuk, atau pembayaran belum diverifikasi?\n\n"
-            "📖 **Cek FAQ dulu** di bawah, siapa tau pertanyaanmu udah ada jawabannya. "
-            "Kalau belum ketemu, klik **Konsultasi**. Bot bakal bukain ticket pribadi buat kamu, "
+            "Klik tombol **Konsultasi** di bawah. Bot bakal bukain ticket pribadi buat kamu, "
             "dan tim admin NusaKlip bakal bales secepatnya.\n\n"
             f"🕗 **Jam kerja admin:** {WORK_HOURS_TEXT}.\n\n"
             f"-# Pertanyaan seputar clipping atau campaign (clip ditolak, payout, dll) tanya di "
@@ -190,12 +190,6 @@ def panel_embed() -> discord.Embed:
 class PanelView(LoggedView):
     def __init__(self):
         super().__init__(timeout=None)
-
-    @discord.ui.button(label="FAQ", emoji="📖", style=discord.ButtonStyle.secondary,
-                       custom_id="nk:kons:faq")
-    async def open_faq(self, interaction: discord.Interaction, button: discord.ui.Button):
-        import faq
-        await faq.send_faq(interaction)
 
     @discord.ui.button(label="Konsultasi", emoji="💬", style=discord.ButtonStyle.primary,
                        custom_id="nk:kons:open")
@@ -252,6 +246,8 @@ class PanelView(LoggedView):
                 "• Mau tanya soal **Blueprint** atau **Mentoring**? Tulis aja yang pengen kamu tahu.\n"
                 "• Ada **kendala teknis**? Jelasin masalahnya dan sertakan screenshot.\n"
                 "• Soal **pembayaran**? Sertakan screenshot bukti bayarnya.\n\n"
+                "📖 **Cek dulu pertanyaan yang sering ditanya** di dropdown di bawah pesan ini, jawabannya langsung muncul. "
+                "Kalau belum ketemu, tulis aja pertanyaanmu di sini.\n\n"
                 "Butuh admin langsung? Klik **Panggil Admin**. Kalau udah beres, klik **Selesai, tutup ticket**.\n\n"
                 f"🕗 **Jam kerja admin:** {WORK_HOURS_TEXT}. Di luar jam itu, admin bales begitu online."
             ),
@@ -281,8 +277,16 @@ class TicketView(LoggedView):
     def __init__(self):
         super().__init__(timeout=None)
 
+    @discord.ui.select(
+        placeholder="📖 Pertanyaan yang sering ditanya (pilih buat lihat jawabannya)",
+        custom_id="nk:kons:faqsel", row=0,
+        options=[discord.SelectOption(label=q[:100], value=str(i)) for i, (q, _) in enumerate(faq_data.FAQ)][:25],
+    )
+    async def faq_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+        await interaction.response.send_message(embed=faq_data.faq_embed(int(select.values[0])), ephemeral=True)
+
     @discord.ui.button(label="Selesai, tutup ticket", emoji="✅", style=discord.ButtonStyle.secondary,
-                       custom_id="nk:kons:close")
+                       custom_id="nk:kons:close", row=1)
     async def close(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not await _can_close(interaction):
             await interaction.response.send_message("Kamu nggak bisa nutup ticket ini.", ephemeral=True)
@@ -292,7 +296,7 @@ class TicketView(LoggedView):
             await interaction.followup.send("Transkrip gagal disimpan, jadi ticket nggak dihapus.", ephemeral=True)
 
     @discord.ui.button(label="Panggil Admin", emoji="🔔", style=discord.ButtonStyle.primary,
-                       custom_id="nk:kons:call")
+                       custom_id="nk:kons:call", row=1)
     async def call_admin(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not await _can_close(interaction):
             await interaction.response.send_message("Tombol ini buat pemilik ticket.", ephemeral=True)
@@ -319,6 +323,12 @@ class LegacyIrrelevantView(LoggedView):
 
     def __init__(self):
         super().__init__(timeout=None)
+
+    @discord.ui.button(label="FAQ", emoji="📖", style=discord.ButtonStyle.secondary, custom_id="nk:kons:faq")
+    async def old_faq(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message(
+            "FAQ sekarang ada di dalam ticket. Klik tombol **Konsultasi**, nanti ada dropdown pertanyaan yang "
+            "sering ditanya di ticket kamu.", ephemeral=True)
 
     @discord.ui.button(label="Nggak Relevan", emoji="🚫", style=discord.ButtonStyle.danger,
                        custom_id="nk:kons:irrelevant")

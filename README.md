@@ -74,4 +74,4 @@ Same engine as Booking 1-on-1 (`booking.py`, kind `bantuan`). Run `/bantuan pane
 `honeypot.py`. Anyone who posts in `HONEYPOT_CHANNEL_ID` is removed automatically (default softban: kicked and their messages from the last `HONEYPOT_DELETE_HOURS` deleted in every channel). Staff and bots are never punished. Actions are logged to `HONEYPOT_LOG_CHANNEL_ID` (or `ARCHIVE_CHANNEL_ID`). Needs the **Ban Members** permission (or Kick Members in `kick` mode).
 
 ## FAQ (Konsultasi Akses)
-`faq.py`. The Konsultasi panel has a **FAQ** button: members pick a question from a dropdown and get the answer (only they see it). Edit the `FAQ` list in `faq.py` and push to change it. `/konsultasi pertanyaan` (staff) exports what members asked in konsultasi tickets (archived and open) as an anonymous .txt, to decide what belongs in the FAQ.
+`faq_data.py`. Every Konsultasi ticket has a dropdown of frequently asked questions; picking one shows the answer only to the member. Edit the `FAQ` list in `faq_data.py` and push to change it. `faq.py` adds `/konsultasi pertanyaan` (staff), which exports what members asked in konsultasi tickets as an anonymous .txt.

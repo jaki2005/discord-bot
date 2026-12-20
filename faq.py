@@ -1,11 +1,7 @@
 """
-FAQ for Konsultasi Akses.
-
-  Panel button "FAQ"             member picks a question from a dropdown and gets the answer (only they see it)
-  /konsultasi pertanyaan         staff: exports what members asked in konsultasi tickets (archived and open)
-                                 as an anonymous .txt, to turn the most common questions into FAQ entries
-
-The FAQ itself is the FAQ list below: edit it (question max 100 chars, answer max 1000) and push.
+/konsultasi pertanyaan: staff export of what members asked in konsultasi tickets (archived and open) as an
+anonymous .txt, to decide what belongs in the FAQ. The FAQ itself lives in faq_data.py and shows as a dropdown
+inside every ticket (consult.TicketView).
 """
 
 import io
@@ -16,73 +12,6 @@ import discord
 
 import archive
 import consult as C
-
-COLOR = C.COLOR
-
-# (question, answer). Keep the question under 100 characters, the answer under 1000.
-FAQ: list[tuple[str, str]] = [
-    ("Bedanya Blueprint sama Mentoring apa?",
-     "**Blueprint:** belajar lewat video lengkap plus komunitas eksklusif.\n"
-     "**Mentoring Eksklusif:** semua isi Blueprint, ditambah dibimbing langsung sama mentor secara personal "
-     "sampai hasil pertama kelihatan.\n\n"
-     "Belajar mandiri dengan materi terstruktur: Blueprint. Mau dibimbing personal dan hasil lebih cepat: Mentoring."),
-    ("Harga Blueprint dan Mentoring berapa?",
-     "**Full Clipping Blueprint:** 1 Bulan Rp229.000, 3 Bulan Rp389.000.\n"
-     "**Mentoring Eksklusif:** 1 Bulan Rp389.000, 3 Bulan Rp829.000.\n\n"
-     "Member Blueprint aktif yang mau naik ke Mentoring dapat harga upgrade khusus di channel upgrade."),
-    ("Gimana cara beli dan bayarnya?",
-     "1. Buka tiket di kategori **BUKA AKSES** lewat channel produknya\n"
-     "2. Pilih paket dan isi form singkat\n"
-     "3. Bayar sesuai nominal lewat **QRIS** di room pembayaran kamu\n"
-     "4. Kirim screenshot bukti bayarnya di room itu\n"
-     "5. Tim verifikasi maksimal 1x24 jam, lalu akses kamu dibuka"),
-    ("Udah bayar tapi akses belum kebuka?",
-     "Pastiin screenshot bukti bayarnya udah dikirim di room pembayaran kamu. Verifikasi butuh maksimal "
-     "1x24 jam. Kalau udah lewat dari itu, buka ticket **Konsultasi** dan jelasin masalahnya."),
-    ("Perlu pengalaman dulu nggak?",
-     "Nggak perlu. Materinya nuntun dari setup akun, editing, posting, sampai growth dari nol."),
-    ("Harus tampil muka nggak?",
-     "Nggak perlu. Clipping itu faceless, klip dan pertumbuhan akunnya yang jadi produk utama."),
-    ("Seberapa cepat bisa dapet hasil?",
-     "Tergantung eksekusi dan konsistensi kamu. Beberapa member dapet hasil pertama dalam hitungan hari sampai "
-     "minggu, tapi hasil tiap orang beda-beda dan nggak ada jaminan. Lihat hasil asli member di channel member win."),
-    ("Komunitas Discord-nya gratis?",
-     "Iya, gabung Discord NusaKlip gratis. Program berbayar (Blueprint dan Mentoring) baru kalau kamu udah siap."),
-]
-
-
-def faq_embed(i: int | None = None) -> discord.Embed:
-    if i is None:
-        return discord.Embed(
-            title="📖 FAQ Konsultasi",
-            description="Pilih pertanyaan di bawah buat lihat jawabannya. "
-                        "Kalau belum ketemu, klik **Konsultasi** buat tanya langsung ke tim.",
-            color=COLOR)
-    q, a = FAQ[i]
-    e = discord.Embed(title=f"❓ {q}", description=a, color=COLOR)
-    e.set_footer(text="Belum terjawab? Klik tombol Konsultasi di panel buat tanya tim.")
-    return e
-
-
-class FaqSelect(discord.ui.Select):
-    def __init__(self):
-        super().__init__(
-            placeholder="Pilih pertanyaan",
-            options=[discord.SelectOption(label=q[:100], value=str(i)) for i, (q, _) in enumerate(FAQ)][:25])
-
-    async def callback(self, interaction: discord.Interaction):
-        await interaction.response.edit_message(embed=faq_embed(int(self.values[0])), view=self.view)
-
-
-class FaqView(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=600)
-        self.add_item(FaqSelect())
-
-
-async def send_faq(interaction: discord.Interaction) -> None:
-    await interaction.response.send_message(embed=faq_embed(), view=FaqView(), ephemeral=True)
-
 
 # ---------------------------------------------------------------------------
 # Export of what members asked
