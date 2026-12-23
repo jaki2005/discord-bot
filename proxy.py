@@ -6,8 +6,8 @@ Pesan Proxy tickets.
 Ticket (member + STAFF_ROLE_ID + bot, in PROXY_CATEGORY_ID):
   header embed with the form answers
   staff buttons: Kirim QRIS (asks for the amount, posts the QRIS image) and
-                 Kirim Credential (paste IP:PORT:USERNAME:PASSWORD, one proxy per line, bot reposts it
-                 as separate copy-ready blocks)
+                 Kirim Credential (paste IP:PORT:USERNAME:PASSWORD, one proxy per line; the bot DMs it to the member as
+                 separate copy-ready blocks and, only if the DM fails, posts it in the ticket)
   Selesai, tutup ticket (member or staff): transcript goes to ARCHIVE_CHANNEL_ID, then the channel is deleted.
 The ticket owner id lives in the channel topic ("... | <user id>").
 """
@@ -220,18 +220,45 @@ class CredentialForm(discord.ui.Modal, title="Kirim Credential Proxy"):
             return
         owner = owner_of(interaction.channel)
         embeds = [credential_embed(i, len(ok), *c) for i, c in enumerate(ok, 1)]
-        await interaction.response.send_message(
-            content=(f"<@{owner}> " if owner else "") + "Proxy kamu udah siap. Salin dari kotak di bawah "
-                    "(ketuk lama di HP, atau klik ikon salin di laptop). **Jangan dibagikan ke siapa pun** ya.\n"
-                    "📚 Tutorial cara pasang dan pakai proxy ada di **Full Clipping Blueprint NusaKlip** di WHOP.",
-            embeds=embeds[:10], allowed_mentions=discord.AllowedMentions(users=True))
-        if len(embeds) > 10:
+        intro = ("Proxy kamu udah siap. Salin dari kotak di bawah (ketuk lama di HP, atau klik ikon salin di laptop). "
+                 "**Jangan dibagikan ke siapa pun** ya.\n"
+                 "📚 Tutorial cara pasang dan pakai proxy ada di **Full Clipping Blueprint NusaKlip** di WHOP.")
+        await interaction.response.defer(ephemeral=True)
+
+        # 1) DM the member, so the details survive the ticket being closed right after payment
+        dm_ok = False
+        member = interaction.guild.get_member(owner) if owner else None
+        if member is not None:
+            try:
+                dm = await member.create_dm()
+                await dm.send(content="🌐 **Detail proxy NusaKlip kamu**\n" + intro, embeds=embeds[:10])
+                for chunk in range(10, len(embeds), 10):
+                    await dm.send(embeds=embeds[chunk:chunk + 10])
+                dm_ok = True
+            except (discord.Forbidden, discord.HTTPException):
+                dm_ok = False
+
+        # 2) In the ticket: only a notice when the DM worked (keeps credentials out of the saved transcript),
+        #    the full details when it did not, so the member can still copy them.
+        mention = f"<@{owner}> " if owner else ""
+        allowed = discord.AllowedMentions(users=True)
+        if dm_ok:
+            await interaction.channel.send(
+                f"{mention}✅ Detail proxy kamu udah dikirim ke **DM**. Cek DM dari NusaKlip AI ya. "
+                "Kalau belum masuk, cek folder pesan tersembunyi atau tulis di sini.", allowed_mentions=allowed)
+        else:
+            await interaction.channel.send(
+                f"{mention}{intro}\n⚠️ DM kamu ketutup, jadi detailnya dikirim di sini. "
+                "**Salin sekarang** sebelum ticket ditutup.", embeds=embeds[:10], allowed_mentions=allowed)
             for chunk in range(10, len(embeds), 10):
-                await interaction.followup.send(embeds=embeds[chunk:chunk + 10])
+                await interaction.channel.send(embeds=embeds[chunk:chunk + 10])
+        note = ("✅ Credential dikirim ke DM member. Ticket aman buat ditutup."
+                if dm_ok else
+                "⚠️ DM member ketutup, jadi credential diposting di ticket. **Tunggu member nyalin dulu** sebelum nutup ticket.")
         if bad:
-            await interaction.followup.send(
-                f"⚠️ {len(bad)} baris dilewati karena formatnya nggak sesuai, cek lagi:\n"
-                + "\n".join(f"• `{b[:60]}`" for b in bad[:10]), ephemeral=True)
+            note += (f"\n{len(bad)} baris dilewati karena formatnya nggak sesuai:\n"
+                     + "\n".join(f"• `{b[:60]}`" for b in bad[:10]))
+        await interaction.followup.send(note, ephemeral=True)
 
 
 class TicketView(discord.ui.View):
