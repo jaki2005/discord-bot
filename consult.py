@@ -40,6 +40,9 @@ def _id(name: str) -> int | None:
 
 CONSULT_CATEGORY_ID = _id("CONSULT_CATEGORY_ID")
 STAFF_ROLE_ID = _id("STAFF_ROLE_ID")
+# Every FAQ dropdown pick is logged here (falls back to the archive channel). /konsultasi faq-statistik tallies it.
+FAQ_LOG_CHANNEL_ID = _id("FAQ_LOG_CHANNEL_ID")
+FAQ_LOG_PREFIX = "📖 **"
 INACTIVITY_HOURS = float(os.getenv("CONSULT_INACTIVITY_HOURS", "24"))
 FORCE_CLOSE_HOURS = float(os.getenv("CONSULT_FORCE_CLOSE_HOURS", "12"))
 CHECK_MINUTES = float(os.getenv("CONSULT_CHECK_INTERVAL_MINUTES", "15"))
@@ -283,7 +286,9 @@ class TicketView(LoggedView):
         options=[discord.SelectOption(label=q[:100], value=str(i)) for i, (q, _) in enumerate(faq_data.FAQ)][:25],
     )
     async def faq_select(self, interaction: discord.Interaction, select: discord.ui.Select):
-        await interaction.response.send_message(embed=faq_data.faq_embed(int(select.values[0])), ephemeral=True)
+        i = int(select.values[0])
+        await interaction.response.send_message(embed=faq_data.faq_embed(i), ephemeral=True)
+        await log_faq_click(interaction, i)
 
     @discord.ui.button(label="Selesai, tutup ticket", emoji="✅", style=discord.ButtonStyle.secondary,
                        custom_id="nk:kons:close", row=1)
@@ -422,6 +427,20 @@ def make_loop(bot):
         await bot.wait_until_ready()
 
     return consult_autoclose
+
+
+async def log_faq_click(interaction: discord.Interaction, i: int) -> None:
+    """Post one line per FAQ pick to the log channel so staff can see what members want to know."""
+    try:
+        cid = FAQ_LOG_CHANNEL_ID or archive.ARCHIVE_CHANNEL_ID
+        ch = interaction.guild.get_channel(cid) if cid else None
+        if ch is None:
+            return
+        tag = " 🛠 staff" if is_staff(interaction.user) else ""
+        await ch.send(f"{FAQ_LOG_PREFIX}{faq_data.FAQ[i][0]}** | {interaction.user.mention}{tag} | {interaction.channel.mention}",
+                      allowed_mentions=discord.AllowedMentions.none())
+    except Exception as e:
+        print(f"[konsultasi] faq log failed: {type(e).__name__}: {e}", flush=True)
 
 
 # ---------------------------------------------------------------------------

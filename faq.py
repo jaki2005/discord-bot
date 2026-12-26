@@ -7,16 +7,21 @@ inside every ticket (consult.TicketView).
 import io
 import re
 import zipfile
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 
 import discord
+from discord import app_commands
 
 import archive
 import consult as C
+import faq_data
 
 # ---------------------------------------------------------------------------
 # Export of what members asked
 # ---------------------------------------------------------------------------
 LINE_RE = re.compile(r"^\[\d{4}-\d\d-\d\d \d\d:\d\d WIB\] .+? \((\d+)\)( \[BOT\])?:(.*)$")
+LOG_RE = re.compile(r"^📖 \*\*(.+?)\*\* \| <@!?(\d+)>")
 OWNER_RE = re.compile(r"^Pembuka\s*:.*\((\d+)\)\s*$")
 
 
@@ -103,3 +108,57 @@ async def konsultasi_pertanyaan(interaction: discord.Interaction):
     await interaction.followup.send(
         f"📖 {len(tickets)} ticket diekspor. Kirim file ini ke gue buat disusun jadi FAQ.",
         file=discord.File(io.BytesIO(data.encode("utf-8")), filename="pertanyaan-konsultasi.txt"), ephemeral=True)
+
+
+@C.konsultasi.command(name="faq-statistik", description="Lihat pertanyaan FAQ yang paling sering dipilih member")
+@app_commands.describe(hari="Berapa hari ke belakang (default 30)")
+async def konsultasi_faq_stat(interaction: discord.Interaction, hari: app_commands.Range[int, 1, 365] = 30):
+    if not C.is_staff(interaction.user):
+        await interaction.response.send_message("Command ini cuma buat staff.", ephemeral=True)
+        return
+    cid = C.FAQ_LOG_CHANNEL_ID or archive.ARCHIVE_CHANNEL_ID
+    ch = interaction.guild.get_channel(cid) if cid else None
+    if ch is None:
+        await interaction.response.send_message(
+            "Channel log FAQ belum diset. Isi `FAQ_LOG_CHANNEL_ID` di Railway (atau `ARCHIVE_CHANNEL_ID`).",
+            ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    since = datetime.now(timezone.utc) - timedelta(days=hari)
+    me = interaction.client.user.id
+    counts: Counter = Counter()
+    people: dict[str, set] = {}
+    staff_clicks = 0
+    async for m in ch.history(limit=20000, after=since):
+        if m.author.id != me or not m.content.startswith(C.FAQ_LOG_PREFIX):
+            continue
+        mt = LOG_RE.match(m.content)
+        if not mt:
+            continue
+        if "🛠 staff" in m.content:
+            staff_clicks += 1
+            continue
+        q, uid = mt.group(1), mt.group(2)
+        counts[q] += 1
+        people.setdefault(q, set()).add(uid)
+    total = sum(counts.values())
+    unique = len(set().union(*people.values())) if people else 0
+    if not total:
+        await interaction.followup.send(
+            f"Belum ada member yang milih FAQ dalam {hari} hari terakhir (log: {ch.mention}).", ephemeral=True)
+        return
+    top = counts.most_common()
+    width = max(c for _, c in top)
+    lines = []
+    for n, (q, c) in enumerate(top, 1):
+        bar = "█" * max(1, round(c / width * 10))
+        lines.append(f"`{n:>2}.` **{q}**\n      {bar} {c}x • {len(people[q])} member")
+    unused = [q for q, _ in faq_data.FAQ if q not in counts]
+    desc = "\n".join(lines)[:3800]
+    e = discord.Embed(title=f"📊 FAQ paling sering dipilih ({hari} hari)", description=desc, color=C.COLOR)
+    e.add_field(name="Ringkasan", value=f"{total} pilihan dari {unique} member"
+                + (f" (klik staff nggak dihitung: {staff_clicks})" if staff_clicks else ""), inline=False)
+    if unused:
+        e.add_field(name="Belum pernah dipilih", value="\n".join(f"• {q}" for q in unused)[:1000], inline=False)
+    e.set_footer(text=f"Sumber: log di #{ch.name}")
+    await interaction.followup.send(embed=e, ephemeral=True)
