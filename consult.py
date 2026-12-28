@@ -288,6 +288,7 @@ class TicketView(LoggedView):
     async def faq_select(self, interaction: discord.Interaction, select: discord.ui.Select):
         i = int(select.values[0])
         await interaction.response.send_message(embed=faq_data.faq_embed(i), ephemeral=True)
+        await note_faq_in_ticket(interaction, i)
         await log_faq_click(interaction, i)
 
     @discord.ui.button(label="Selesai, tutup ticket", emoji="✅", style=discord.ButtonStyle.secondary,
@@ -427,6 +428,32 @@ def make_loop(bot):
         await bot.wait_until_ready()
 
     return consult_autoclose
+
+
+FAQ_SEEN_HEADER = "-# 📖 **FAQ yang udah dibuka member:**"
+
+
+async def note_faq_in_ticket(interaction: discord.Interaction, i: int) -> None:
+    """Keep ONE small message in the ticket listing the FAQ answers the member opened (edited in place, no ping),
+    so the admin who picks up the ticket knows what the member already read."""
+    try:
+        if is_staff(interaction.user):
+            return
+        q = faq_data.FAQ[i][0]
+        line = f"-# • {q}"
+        ch = interaction.channel
+        me = interaction.client.user.id
+        async for msg in ch.history(limit=50):
+            if msg.author.id == me and msg.content.startswith(FAQ_SEEN_HEADER):
+                if line in msg.content.splitlines():
+                    return
+                text = msg.content + "\n" + line
+                if len(text) <= 1900:
+                    await msg.edit(content=text)
+                return
+        await ch.send(FAQ_SEEN_HEADER + "\n" + line, allowed_mentions=discord.AllowedMentions.none())
+    except Exception as e:
+        print(f"[konsultasi] faq note failed: {type(e).__name__}: {e}", flush=True)
 
 
 async def log_faq_click(interaction: discord.Interaction, i: int) -> None:
