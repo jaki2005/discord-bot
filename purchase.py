@@ -875,7 +875,7 @@ async def close_room(ch: discord.TextChannel, reason: str) -> bool:
     try:
         _, state = await find_room(ch)
         data, info = await archive.build_archive(ch, ch.guild.filesize_limit)
-        who = f"<@{state['u']}>" if state else "-"
+        who = archive.who_text(ch.guild, state["u"]) if state else "-"
         await target.send(
             f"🧾 **#{ch.name}** | {info['count']} pesan | member {who} | {reason}",
             file=discord.File(io.BytesIO(data), filename=f"{ch.name}.zip"),

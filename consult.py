@@ -123,7 +123,7 @@ async def close_ticket(ch: discord.TextChannel, reason: str) -> bool:
     try:
         owner = await ticket_owner(ch)
         data, info = await archive.build_archive(ch, ch.guild.filesize_limit)
-        who = f"<@{owner}>" if owner else "-"
+        who = archive.who_text(ch.guild, owner)
         await target.send(
             f"💬 **#{ch.name}** | {info['count']} pesan | member {who} | {reason}",
             file=discord.File(io.BytesIO(data), filename=f"{ch.name}.zip"),
@@ -464,7 +464,7 @@ async def log_faq_click(interaction: discord.Interaction, i: int) -> None:
         if ch is None:
             return
         tag = " 🛠 staff" if is_staff(interaction.user) else ""
-        await ch.send(f"{FAQ_LOG_PREFIX}{faq_data.FAQ[i][0]}** | {interaction.user.mention}{tag} | {interaction.channel.mention}",
+        await ch.send(f"{FAQ_LOG_PREFIX}{faq_data.FAQ[i][0]}** | {interaction.user.mention} ({interaction.user.name}){tag} | {interaction.channel.mention}",
                       allowed_mentions=discord.AllowedMentions.none())
     except Exception as e:
         print(f"[konsultasi] faq log failed: {type(e).__name__}: {e}", flush=True)

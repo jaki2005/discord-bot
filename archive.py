@@ -55,6 +55,16 @@ def can_process(ch: discord.TextChannel) -> bool:
     return perms.view_channel and perms.read_message_history and perms.manage_channels
 
 
+def who_text(guild: discord.Guild, uid: int | None) -> str:
+    """'<@id> (name, id)': the mention renders as a name, and the plain-text name and id make the post findable
+    with Discord's search (a mention sent with allowed_mentions none is NOT found by the 'mentions:' filter)."""
+    if not uid:
+        return "-"
+    uid = int(uid)
+    m = guild.get_member(uid)
+    return f"<@{uid}> ({m.name if m else 'unknown'}, {uid})"
+
+
 def _fmt(dt: datetime) -> str:
     return dt.astimezone(WIB).strftime("%Y-%m-%d %H:%M")
 
@@ -280,7 +290,7 @@ async def arsip_jalankan(interaction: discord.Interaction):
             name = ch.name
             try:
                 data, info = await build_archive(ch, guild.filesize_limit)
-                opener = f"{info['opener'].mention}" if info["opener"] else "-"
+                opener = who_text(guild, info["opener"].id) if info["opener"] else "-"
                 period = (
                     f"{_fmt(info['first'])} s/d {_fmt(info['last'])} WIB" if info["first"] else "kosong"
                 )
@@ -311,6 +321,62 @@ async def arsip_jalankan(interaction: discord.Interaction):
         if len(failed) > 30:
             summary += f" ...dan {len(failed) - 30} lainnya"
     await progress.edit(content=summary)
+
+
+@arsip.command(name="cari", description="Cari di arsip transkrip (isi transkrip ikut dicari)")
+@app_commands.describe(member="Member yang dicari (muncul di transkripnya)",
+                       kata="Teks di dalam transkrip, misal IP proxy, username, atau kata lain")
+async def arsip_cari(interaction: discord.Interaction, member: discord.User | None = None, kata: str | None = None):
+    if not member and not (kata and kata.strip()):
+        await interaction.response.send_message("Isi minimal salah satu: `member` atau `kata`.", ephemeral=True)
+        return
+    target = _archive_channel(interaction.guild)
+    if target is None:
+        await interaction.response.send_message("ARCHIVE_CHANNEL_ID belum diset atau channel-nya nggak ketemu.",
+                                                ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    needle = kata.strip().lower() if kata and kata.strip() else None
+    started = asyncio.get_event_loop().time()
+    scanned, hits, timed_out = 0, [], False
+    async for msg in target.history(limit=5000):
+        if not msg.attachments or not msg.attachments[0].filename.endswith(".zip"):
+            continue
+        if asyncio.get_event_loop().time() - started > 600:
+            timed_out = True
+            break
+        scanned += 1
+        head = msg.content or ""
+        try:
+            zf = zipfile.ZipFile(io.BytesIO(await msg.attachments[0].read()))
+            text = zf.read("transcript.txt").decode("utf-8", "replace")
+        except Exception:
+            text = ""
+        low = text.lower()
+        if member and not (f"({member.id})" in text or f"<@{member.id}>" in text or f"<@!{member.id}>" in text
+                           or str(member.id) in head):
+            continue
+        if needle and needle not in low and needle not in head.lower():
+            continue
+        snippet = ""
+        if needle:
+            for line in text.splitlines():
+                if needle in line.lower():
+                    i = line.lower().index(needle)
+                    snippet = line[max(0, i - 40): i + len(needle) + 60].strip()
+                    break
+        title = head.split("|")[0].replace("**", "").strip() or msg.attachments[0].filename
+        hits.append(f"[{title}]({msg.jump_url}) | {_fmt(msg.created_at)} WIB" + (f"\n> `{snippet}`" if snippet else ""))
+    crit = ", ".join(x for x in (f"member {member.mention}" if member else "", f"kata `{kata.strip()}`" if needle else "") if x)
+    if not hits:
+        await interaction.followup.send(
+            f"Nggak ketemu ({crit}). {scanned} transkrip dicek di {target.mention}."
+            + (" Pencarian berhenti di tengah karena kelamaan, coba persempit." if timed_out else ""), ephemeral=True)
+        return
+    shown = hits[:15]
+    e = discord.Embed(title=f"🔎 {len(hits)} transkrip cocok", description="\n\n".join(shown)[:4000], color=0xF5A623)
+    e.set_footer(text=f"{crit} | {scanned} transkrip dicek" + (" | dipotong 15 teratas" if len(hits) > 15 else ""))
+    await interaction.followup.send(embed=e, ephemeral=True)
 
 
 def setup(bot: discord.Client) -> None:

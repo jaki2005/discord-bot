@@ -75,3 +75,6 @@ Same engine as Booking 1-on-1 (`booking.py`, kind `bantuan`). Run `/bantuan pane
 
 ## FAQ (Konsultasi Akses)
 `faq_data.py`. Every Konsultasi ticket has a dropdown of frequently asked questions; picking one shows the answer only to the member. Edit the `FAQ` list in `faq_data.py` and push to change it. `faq.py` adds `/konsultasi pertanyaan` (staff), which exports what members asked in konsultasi tickets as an anonymous .txt. Each pick is also noted in the ticket itself (one edited message listing what the member opened). Each dropdown pick is logged to `FAQ_LOG_CHANNEL_ID` (falls back to `ARCHIVE_CHANNEL_ID`) and `/konsultasi faq-statistik [hari]` (staff) shows a ranking of the most picked questions.
+
+## Archive search
+`/arsip cari [member] [kata]` (admin) reads the transcript zips in `ARCHIVE_CHANNEL_ID` and lists the ones where that member took part and/or that contain the text (for example a proxy IP or username). Archive posts now also carry the member's plain-text name and id, so Discord's own search finds them by name (Discord's `mentions:` filter does not work on them because the bot posts with mentions turned off).
