@@ -338,26 +338,25 @@ async def arsip_cari(interaction: discord.Interaction, member: discord.User | No
     await interaction.response.defer(ephemeral=True, thinking=True)
     needle = kata.strip().lower() if kata and kata.strip() else None
     started = asyncio.get_event_loop().time()
-    scanned, hits, timed_out = 0, [], False
+    msgs = []
     async for msg in target.history(limit=5000):
-        if not msg.attachments or not msg.attachments[0].filename.endswith(".zip"):
-            continue
-        if asyncio.get_event_loop().time() - started > 600:
-            timed_out = True
-            break
-        scanned += 1
+        if msg.attachments and msg.attachments[0].filename.endswith(".zip"):
+            msgs.append(msg)
+    total = len(msgs)
+    scanned, hits, timed_out = 0, [], False
+
+    async def check(msg):
         head = msg.content or ""
         try:
             zf = zipfile.ZipFile(io.BytesIO(await msg.attachments[0].read()))
             text = zf.read("transcript.txt").decode("utf-8", "replace")
         except Exception:
             text = ""
-        low = text.lower()
         if member and not (f"({member.id})" in text or f"<@{member.id}>" in text or f"<@!{member.id}>" in text
                            or str(member.id) in head):
-            continue
-        if needle and needle not in low and needle not in head.lower():
-            continue
+            return None
+        if needle and needle not in text.lower() and needle not in head.lower():
+            return None
         snippet = ""
         if needle:
             for line in text.splitlines():
@@ -366,17 +365,31 @@ async def arsip_cari(interaction: discord.Interaction, member: discord.User | No
                     snippet = line[max(0, i - 40): i + len(needle) + 60].strip()
                     break
         title = head.split("|")[0].replace("**", "").strip() or msg.attachments[0].filename
-        hits.append(f"[{title}]({msg.jump_url}) | {_fmt(msg.created_at)} WIB" + (f"\n> `{snippet}`" if snippet else ""))
+        return f"[{title}]({msg.jump_url}) | {_fmt(msg.created_at)} WIB" + (f"\n> `{snippet}`" if snippet else "")
+
+    for i in range(0, total, 8):  # 8 downloads at a time
+        if asyncio.get_event_loop().time() - started > 600:
+            timed_out = True
+            break
+        results = await asyncio.gather(*(check(m) for m in msgs[i:i + 8]), return_exceptions=True)
+        scanned += len(results)
+        hits.extend(r for r in results if isinstance(r, str))
+        if (i // 8) % 5 == 4:
+            try:
+                await interaction.edit_original_response(
+                    content=f"🔎 Mencari... {scanned}/{total} transkrip dicek, {len(hits)} cocok sejauh ini.")
+            except discord.HTTPException:
+                pass
     crit = ", ".join(x for x in (f"member {member.mention}" if member else "", f"kata `{kata.strip()}`" if needle else "") if x)
     if not hits:
-        await interaction.followup.send(
+        await interaction.edit_original_response(content=(
             f"Nggak ketemu ({crit}). {scanned} transkrip dicek di {target.mention}."
-            + (" Pencarian berhenti di tengah karena kelamaan, coba persempit." if timed_out else ""), ephemeral=True)
+            + (" Pencarian berhenti di tengah karena kelamaan, coba persempit." if timed_out else "")))
         return
     shown = hits[:15]
     e = discord.Embed(title=f"🔎 {len(hits)} transkrip cocok", description="\n\n".join(shown)[:4000], color=0xF5A623)
     e.set_footer(text=f"{crit} | {scanned} transkrip dicek" + (" | dipotong 15 teratas" if len(hits) > 15 else ""))
-    await interaction.followup.send(embed=e, ephemeral=True)
+    await interaction.edit_original_response(content=None, embed=e)
 
 
 def setup(bot: discord.Client) -> None:
